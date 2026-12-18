@@ -233,7 +233,7 @@ function addEntry(text, aid) {
 function renderList() {
   const list = $('list');
   list.innerHTML = '';
-  const shown = sortedEntries().filter(e => e.aid === activeId);
+  const shown = sortedEntries().filter(e => e.aid === activeId).reverse(); // nejnovější nahoře
   if (!shown.length) {
     list.innerHTML = activeId
       ? `<li class="empty">Zatím žádné záznamy v aktivitě „${actName(activeId)}“.</li>`
