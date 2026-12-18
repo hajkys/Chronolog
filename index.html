@@ -79,9 +79,6 @@
   <input type="text" id="manual" enterkeyhint="send" placeholder="Krok, který se právě děje">
 </form>
 
-<label for="filter">Zobrazit</label>
-<select id="filter"></select>
-
 <div class="row" style="margin-top:16px">
   <button class="small" id="exportBtn">Export CSV</button>
   <button class="small" id="clearBtn">Smazat všechny záznamy</button>
@@ -211,16 +208,6 @@ function renderActivities() {
   });
 }
 
-function renderFilter() {
-  const f = $('filter');
-  const current = f.value || 'all';
-  f.innerHTML = '';
-  const optAll = new Option('Všechny aktivity', 'all');
-  f.add(optAll);
-  activities.forEach(a => f.add(new Option(a.name, a.id)));
-  f.value = [...f.options].some(o => o.value === current) ? current : 'all';
-}
-
 function updateControls() {
   const has = !!activeId;
   const name = has ? actName(activeId) : '';
@@ -246,10 +233,11 @@ function addEntry(text, aid) {
 function renderList() {
   const list = $('list');
   list.innerHTML = '';
-  const f = $('filter').value;
-  const shown = sortedEntries().filter(e => f === 'all' || e.aid === f);
+  const shown = sortedEntries().filter(e => e.aid === activeId);
   if (!shown.length) {
-    list.innerHTML = '<li class="empty">Zatím žádné záznamy.</li>';
+    list.innerHTML = activeId
+      ? `<li class="empty">Zatím žádné záznamy v aktivitě „${actName(activeId)}“.</li>`
+      : '<li class="empty">Vytvořte a vyberte aktivitu.</li>';
     return;
   }
   shown.forEach(e => {
@@ -289,7 +277,6 @@ function renderList() {
 
 function renderAll() {
   renderActivities();
-  renderFilter();
   renderList();
   updateControls();
 }
@@ -347,7 +334,6 @@ $('manualForm').addEventListener('submit', e => {
   input.value = '';
 });
 
-$('filter').addEventListener('change', renderList);
 
 const helpDialog = $('help');
 $('helpBtn').onclick = () => helpDialog.showModal();
