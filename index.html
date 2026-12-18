@@ -272,6 +272,8 @@ function renderList() {
       }
     };
 
+    right.append(dur, del);
+    meta.append(when, right);
     li.append(meta, t);
     list.appendChild(li);
   });
