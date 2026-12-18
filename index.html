@@ -8,27 +8,35 @@
   :root { color-scheme: light dark; --accent:#2b7de9; --danger:#d64545; --muted:#888; }
   * { box-sizing: border-box; }
   body { font-family: system-ui, sans-serif; margin: 0; padding: 16px; max-width: 640px; margin-inline: auto; }
-  h1 { font-size: 1.4rem; margin: 0 0 12px; }
-  input[type=text] { width: 100%; padding: 10px; font-size: 1rem; border: 1px solid #8884; border-radius: 8px; background: transparent; color: inherit; }
-  label { font-size: .85rem; color: var(--muted); display: block; margin: 8px 0 4px; }
-  #mic { width: 100%; padding: 26px 10px; font-size: 1.3rem; font-weight: 600; border: none; border-radius: 16px; background: var(--accent); color: #fff; margin: 12px 0; cursor: pointer; }
+  h1 { font-size: 1.4rem; margin: 0; }
+  input[type=text], select { width: 100%; padding: 10px; font-size: 1rem; border: 1px solid #8884; border-radius: 8px; background: transparent; color: inherit; }
+  label { font-size: .85rem; color: var(--muted); display: block; margin: 12px 0 4px; }
+  #mic { width: 100%; padding: 26px 10px; font-size: 1.2rem; font-weight: 600; border: none; border-radius: 16px; background: var(--accent); color: #fff; margin: 12px 0 4px; cursor: pointer; }
   #mic.listening { background: var(--danger); }
+  #mic:disabled { opacity: .5; cursor: not-allowed; }
   #status { min-height: 1.2em; font-size: .9rem; color: var(--muted); margin-bottom: 8px; }
-  .row { display: flex; gap: 8px; }
-  button.small { padding: 8px 12px; border-radius: 8px; border: 1px solid #8884; background: transparent; color: inherit; font-size: .9rem; cursor: pointer; }
+  .row { display: flex; gap: 8px; align-items: center; }
+  .row input { flex: 1; }
+  button.small { padding: 8px 12px; border-radius: 8px; border: 1px solid #8884; background: transparent; color: inherit; font-size: .9rem; cursor: pointer; white-space: nowrap; }
+  .head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+  #helpBtn { width: 34px; height: 34px; border-radius: 50%; border: 1px solid #8886; background: transparent; color: inherit; font-size: 1.1rem; font-weight: 700; cursor: pointer; }
+  #acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; padding: 8px 6px 8px 14px; border-radius: 999px; border: 1px solid #8886; background: transparent; color: inherit; font-size: .95rem; cursor: pointer; }
+  .chip.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .chip .x { border: none; background: none; color: inherit; opacity: .7; font-size: .95rem; cursor: pointer; padding: 2px 6px; border-radius: 999px; }
+  .chip .x:hover { opacity: 1; background: #8883; }
+  .hint { font-size: .85rem; color: var(--muted); margin: 6px 0; }
   ol#list { list-style: none; padding: 0; margin: 16px 0; }
   #list li { border-left: 3px solid var(--accent); padding: 8px 10px; margin-bottom: 8px; background: #8881; border-radius: 6px; }
-  .meta { font-size: .85rem; color: var(--muted); display: flex; justify-content: space-between; gap: 8px; }
+  .meta { font-size: .85rem; color: var(--muted); display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+  .badge { color: var(--accent); font-weight: 600; }
   .text { margin: 4px 0; font-size: 1rem; word-break: break-word; }
   .del { color: var(--danger); background: none; border: none; cursor: pointer; font-size: .85rem; padding: 0; }
   .empty { color: var(--muted); font-style: italic; }
-  .head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
-  .head h1 { margin: 0; }
-  #helpBtn { width: 34px; height: 34px; border-radius: 50%; border: 1px solid #8886; background: transparent; color: inherit; font-size: 1.1rem; font-weight: 700; cursor: pointer; }
   dialog { border: none; border-radius: 14px; padding: 20px; max-width: 420px; width: calc(100% - 32px); background: Canvas; color: CanvasText; box-shadow: 0 8px 30px #0006; }
   dialog::backdrop { background: #0007; }
   dialog h2 { font-size: 1.15rem; margin: 0 0 10px; }
-  dialog ol, dialog ul { padding-left: 20px; margin: 8px 0; }
+  dialog ol { padding-left: 20px; margin: 8px 0; }
   dialog li { margin-bottom: 6px; line-height: 1.4; }
   dialog p { line-height: 1.4; margin: 8px 0; }
   #closeHelp { margin-top: 10px; width: 100%; padding: 10px; border-radius: 8px; border: 1px solid #8884; background: transparent; color: inherit; font-size: 1rem; cursor: pointer; }
@@ -43,18 +51,25 @@
 <dialog id="help" aria-labelledby="helpTitle">
   <h2 id="helpTitle">Jak Chronolog používat</h2>
   <ol>
-    <li>Zadejte <b>aktivitu</b>, například „Vaření piva". Název se připíše ke každému záznamu.</li>
-    <li>Klepněte na <b>Klepni a mluv</b>, řekněte krok a klepnutím na tlačítko ukončete nahrávání. Záznam se uloží s časem.</li>
-    <li>Pokud hlas nefunguje, napište krok do políčka <b>Nebo napiš ručně</b> a potvrďte Enterem.</li>
-    <li>Každý záznam ukazuje čas a <b>délku kroku</b>, tedy dobu do dalšího záznamu.</li>
-    <li><b>Export CSV</b> uloží všechny záznamy do tabulky. Před smazáním dat ho doporučujeme udělat.</li>
+    <li>Vytvořte <b>aktivitu</b> (např. „Vaření piva“ nebo „Vyvolávání filmu“). Každá má vlastní tlačítko.</li>
+    <li>Klepnutím na tlačítko aktivity ji <b>přepnete</b>. Nové záznamy se zapisují do aktivní.</li>
+    <li>Klepněte na velké tlačítko, řekněte krok a klepnutím ho ukončete. Záznam se uloží s časem do aktivní aktivity.</li>
+    <li>Pokud hlas nefunguje, napište krok do políčka a potvrďte Enterem.</li>
+    <li>Každý záznam ukazuje čas a <b>délku kroku</b>, tedy dobu do dalšího záznamu <i>ve stejné aktivitě</i>.</li>
+    <li>Aktivita zůstává, dokud ji nesmažete křížkem u jejího tlačítka. Smazání odstraní i všechny její záznamy.</li>
+    <li><b>Export CSV</b> uloží všechny záznamy do tabulky.</li>
   </ol>
   <p>Data zůstávají jen v tomto prohlížeči a na tomto zařízení. Na jiném zařízení je neuvidíte.</p>
   <button id="closeHelp">Zavřít</button>
 </dialog>
 
-<label for="session">Aktivita (název záznamu)</label>
-<input type="text" id="session" placeholder="např. Vaření piva">
+<label>Aktivity</label>
+<div id="acts"></div>
+
+<div class="row" style="margin-top:8px">
+  <input type="text" id="newActivity" placeholder="Nová aktivita, např. Vyvolávání filmu">
+  <button class="small" id="addActBtn">Přidat</button>
+</div>
 
 <button id="mic">🎙 Klepni a mluv</button>
 <div id="status"></div>
@@ -62,34 +77,54 @@
 <label for="manual">Nebo napiš ručně a Enter</label>
 <input type="text" id="manual" placeholder="Krok, který se právě děje">
 
+<label for="filter">Zobrazit</label>
+<select id="filter"></select>
+
 <div class="row" style="margin-top:16px">
   <button class="small" id="exportBtn">Export CSV</button>
-  <button class="small" id="clearBtn">Smazat vše</button>
+  <button class="small" id="clearBtn">Smazat všechny záznamy</button>
 </div>
 
 <ol id="list"></ol>
 
 <script>
-const KEY = 'chronolog-entries';
-const SESSION_KEY = 'chronolog-session';
-
-let entries = [];
-try { entries = JSON.parse(localStorage.getItem(KEY)) || []; } catch (e) { entries = []; }
+const K_ENTRIES = 'chronolog-entries';
+const K_ACTS = 'chronolog-activities';
+const K_ACTIVE = 'chronolog-active';
 
 const $ = id => document.getElementById(id);
-const sessionInput = $('session');
-const micBtn = $('mic');
-const statusEl = $('status');
-const list = $('list');
+const pad = n => String(n).padStart(2, '0');
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 
-sessionInput.value = localStorage.getItem(SESSION_KEY) || '';
-sessionInput.addEventListener('input', () => localStorage.setItem(SESSION_KEY, sessionInput.value));
-
-function save() {
-  localStorage.setItem(KEY, JSON.stringify(entries));
+function readJSON(key, fallback) {
+  try { const v = JSON.parse(localStorage.getItem(key)); return v ?? fallback; } catch (e) { return fallback; }
 }
 
-function pad(n) { return String(n).padStart(2, '0'); }
+let entries = readJSON(K_ENTRIES, []);
+let activities = readJSON(K_ACTS, null);
+let activeId = localStorage.getItem(K_ACTIVE);
+
+// Migrace z předchozí verze (jedna aktivita = název z pole session)
+if (!activities) {
+  activities = [];
+  entries.forEach(e => {
+    const name = (e.session || '').trim() || 'Bez názvu';
+    let a = activities.find(x => x.name === name);
+    if (!a) { a = { id: uid(), name }; activities.push(a); }
+    e.aid = a.id;
+    delete e.session;
+  });
+}
+if (!activities.find(a => a.id === activeId)) activeId = activities[0]?.id || null;
+
+function save() {
+  localStorage.setItem(K_ENTRIES, JSON.stringify(entries));
+  localStorage.setItem(K_ACTS, JSON.stringify(activities));
+  if (activeId) localStorage.setItem(K_ACTIVE, activeId);
+  else localStorage.removeItem(K_ACTIVE);
+}
+
+const actName = id => activities.find(a => a.id === id)?.name || '?';
 
 function fmtTime(ts) {
   const d = new Date(ts);
@@ -97,7 +132,6 @@ function fmtTime(ts) {
 }
 
 function fmtDuration(ms) {
-  if (ms == null) return '—';
   const s = Math.round(ms / 1000);
   const h = Math.floor(s / 3600);
   const m = Math.floor((s % 3600) / 60);
@@ -105,32 +139,132 @@ function fmtDuration(ms) {
   return h ? `${h}:${pad(m)}:${pad(sec)}` : `${m}:${pad(sec)}`;
 }
 
-function addEntry(text) {
-  text = (text || '').trim();
-  if (!text) return;
-  entries.push({ ts: Date.now(), text, session: sessionInput.value.trim() });
-  entries.sort((a, b) => a.ts - b.ts);
-  save();
-  render();
+function sortedEntries() {
+  return [...entries].sort((a, b) => a.ts - b.ts);
 }
 
-function render() {
+// Další záznam ve stejné aktivitě
+function nextSameActivity(e) {
+  const all = sortedEntries();
+  const i = all.indexOf(e);
+  return all.slice(i + 1).find(x => x.aid === e.aid);
+}
+
+/* ---------- Aktivity ---------- */
+
+function setActive(id) {
+  activeId = id;
+  save();
+  renderAll();
+}
+
+function addActivity(name) {
+  name = name.trim();
+  if (!name) return;
+  if (activities.some(a => a.name.toLowerCase() === name.toLowerCase())) {
+    alert('Aktivita s tímto názvem už existuje.');
+    return;
+  }
+  const a = { id: uid(), name };
+  activities.push(a);
+  activeId = a.id;
+  save();
+  renderAll();
+}
+
+function deleteActivity(id) {
+  const a = activities.find(x => x.id === id);
+  if (!a) return;
+  const count = entries.filter(e => e.aid === id).length;
+  if (!confirm(`Smazat aktivitu „${a.name}“ i se všemi jejími záznamy (${count})? Tohle nejde vrátit.`)) return;
+  activities = activities.filter(x => x.id !== id);
+  entries = entries.filter(e => e.aid !== id);
+  if (activeId === id) activeId = activities[0]?.id || null;
+  save();
+  renderAll();
+}
+
+function renderActivities() {
+  const box = $('acts');
+  box.innerHTML = '';
+  if (!activities.length) {
+    box.innerHTML = '<span class="hint">Zatím žádná aktivita. Přidejte první níže.</span>';
+    return;
+  }
+  activities.forEach(a => {
+    const chip = document.createElement('div');
+    chip.className = 'chip' + (a.id === activeId ? ' on' : '');
+    const name = document.createElement('span');
+    name.textContent = a.name;
+    name.style.cursor = 'pointer';
+    name.onclick = () => setActive(a.id);
+    const x = document.createElement('button');
+    x.className = 'x';
+    x.textContent = '✕';
+    x.title = 'Smazat aktivitu';
+    x.setAttribute('aria-label', `Smazat aktivitu ${a.name}`);
+    x.onclick = () => deleteActivity(a.id);
+    chip.append(name, x);
+    box.appendChild(chip);
+  });
+}
+
+function renderFilter() {
+  const f = $('filter');
+  const current = f.value || 'all';
+  f.innerHTML = '';
+  const optAll = new Option('Všechny aktivity', 'all');
+  f.add(optAll);
+  activities.forEach(a => f.add(new Option(a.name, a.id)));
+  f.value = [...f.options].some(o => o.value === current) ? current : 'all';
+}
+
+function updateControls() {
+  const has = !!activeId;
+  const name = has ? actName(activeId) : '';
+  if (SR_OK) {
+    micBtn.disabled = !has;
+    micBtn.textContent = has ? `🎙 Mluv do: ${name}` : '🎙 Nejdřív vytvořte aktivitu';
+  }
+  $('manual').disabled = !has;
+  $('manual').placeholder = has ? `Zapiš do: ${name}` : 'Nejdřív vytvořte aktivitu';
+}
+
+/* ---------- Záznamy ---------- */
+
+function addEntry(text, aid) {
+  text = (text || '').trim();
+  aid = aid || activeId;
+  if (!text || !aid) return;
+  entries.push({ ts: Date.now(), text, aid });
+  entries.sort((a, b) => a.ts - b.ts);
+  save();
+  renderAll();
+}
+
+function renderList() {
+  const list = $('list');
   list.innerHTML = '';
-  if (!entries.length) {
+  const f = $('filter').value;
+  const shown = sortedEntries().filter(e => f === 'all' || e.aid === f);
+  if (!shown.length) {
     list.innerHTML = '<li class="empty">Zatím žádné záznamy.</li>';
     return;
   }
-  entries.forEach((e, i) => {
-    const next = entries[i + 1];
+  shown.forEach(e => {
     const li = document.createElement('li');
 
     const meta = document.createElement('div');
     meta.className = 'meta';
     const when = document.createElement('span');
     when.textContent = fmtTime(e.ts);
+    const badge = document.createElement('span');
+    badge.className = 'badge';
+    badge.textContent = actName(e.aid);
+    const next = nextSameActivity(e);
     const dur = document.createElement('span');
-    dur.textContent = next ? `trvá ${fmtDuration(next.ts - e.ts)}` : 'poslední záznam';
-    meta.append(when, dur);
+    dur.textContent = next ? `trvá ${fmtDuration(next.ts - e.ts)}` : 'poslední v aktivitě';
+    meta.append(when, badge, dur);
 
     const t = document.createElement('div');
     t.className = 'text';
@@ -138,12 +272,12 @@ function render() {
 
     const del = document.createElement('button');
     del.className = 'del';
-    del.textContent = 'smazat';
+    del.textContent = 'smazat záznam';
     del.onclick = () => {
       if (confirm('Smazat tento záznam?')) {
-        entries.splice(i, 1);
+        entries = entries.filter(x => x !== e);
         save();
-        render();
+        renderAll();
       }
     };
 
@@ -152,37 +286,55 @@ function render() {
   });
 }
 
+function renderAll() {
+  renderActivities();
+  renderFilter();
+  renderList();
+  updateControls();
+}
+
+/* ---------- Export ---------- */
+
 function csvEscape(v) {
   const s = String(v ?? '');
   return /[";\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 
 $('exportBtn').onclick = () => {
-  const header = ['datum', 'cas', 'trvani_do_dalsiho_s', 'aktivita', 'text'];
-  const rows = entries.map((e, i) => {
+  const header = ['datum', 'cas', 'aktivita', 'trvani_do_dalsiho_v_aktivite_s', 'text'];
+  const rows = sortedEntries().map(e => {
     const d = new Date(e.ts);
     const datum = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-    const next = entries[i + 1];
+    const next = nextSameActivity(e);
     const dur = next ? Math.round((next.ts - e.ts) / 1000) : '';
-    return [datum, fmtTime(e.ts), dur, e.session, e.text].map(csvEscape).join(';');
+    return [datum, fmtTime(e.ts), actName(e.aid), dur, e.text].map(csvEscape).join(';');
   });
   const csv = '\uFEFF' + [header.join(';'), ...rows].join('\n');
   const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
   const a = document.createElement('a');
-  const stamp = new Date().toISOString().slice(0, 10);
   a.href = URL.createObjectURL(blob);
-  a.download = `chronolog-${stamp}.csv`;
+  a.download = `chronolog-${new Date().toISOString().slice(0, 10)}.csv`;
   a.click();
   URL.revokeObjectURL(a.href);
 };
 
 $('clearBtn').onclick = () => {
-  if (confirm('Opravdu smazat všechny záznamy? Tohle nejde vrátit.')) {
+  if (confirm('Opravdu smazat všechny záznamy ve všech aktivitách? Aktivity zůstanou. Tohle nejde vrátit.')) {
     entries = [];
     save();
-    render();
+    renderAll();
   }
 };
+
+/* ---------- Vstupy ---------- */
+
+$('addActBtn').onclick = () => {
+  addActivity($('newActivity').value);
+  $('newActivity').value = '';
+};
+$('newActivity').addEventListener('keydown', e => {
+  if (e.key === 'Enter') $('addActBtn').click();
+});
 
 $('manual').addEventListener('keydown', e => {
   if (e.key === 'Enter') {
@@ -191,9 +343,21 @@ $('manual').addEventListener('keydown', e => {
   }
 });
 
-// Hlasový vstup (Web Speech API)
+$('filter').addEventListener('change', renderList);
+
+const helpDialog = $('help');
+$('helpBtn').onclick = () => helpDialog.showModal();
+$('closeHelp').onclick = () => helpDialog.close();
+helpDialog.addEventListener('click', e => { if (e.target === helpDialog) helpDialog.close(); });
+
+/* ---------- Hlasový vstup (Web Speech API) ---------- */
+
+const micBtn = $('mic');
+const statusEl = $('status');
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-if (!SR) {
+const SR_OK = !!SR;
+
+if (!SR_OK) {
   micBtn.disabled = true;
   micBtn.style.opacity = .5;
   statusEl.textContent = 'Hlasový vstup tento prohlížeč nepodporuje. Použij ruční zápis.';
@@ -203,11 +367,12 @@ if (!SR) {
   rec.interimResults = false;
   rec.continuous = false;
   let listening = false;
+  let targetAid = null; // aktivita, do které diktujeme, je fixní od spuštění nahrávání
 
   rec.onresult = ev => {
     const text = Array.from(ev.results).map(r => r[0].transcript).join(' ');
-    addEntry(text);
-    statusEl.textContent = `Uloženo: ${text}`;
+    addEntry(text, targetAid);
+    statusEl.textContent = `Uloženo do „${actName(targetAid)}“: ${text}`;
   };
   rec.onerror = ev => {
     statusEl.textContent = `Chyba rozpoznávání: ${ev.error}`;
@@ -215,19 +380,18 @@ if (!SR) {
   rec.onend = () => {
     listening = false;
     micBtn.classList.remove('listening');
-    micBtn.textContent = '🎙 Klepni a mluv';
+    updateControls();
   };
 
   micBtn.onclick = () => {
-    if (listening) {
-      rec.stop();
-      return;
-    }
+    if (listening) { rec.stop(); return; }
+    if (!activeId) return;
+    targetAid = activeId;
     try {
       rec.start();
       listening = true;
       micBtn.classList.add('listening');
-      micBtn.textContent = '■ Mluv… (klepni pro konec)';
+      micBtn.textContent = `■ Mluv do: ${actName(targetAid)} (klepni pro konec)`;
       statusEl.textContent = 'Poslouchám.';
     } catch (e) {
       statusEl.textContent = 'Nepodařilo se spustit nahrávání.';
@@ -235,12 +399,7 @@ if (!SR) {
   };
 }
 
-const helpDialog = $('help');
-$('helpBtn').onclick = () => helpDialog.showModal();
-$('closeHelp').onclick = () => helpDialog.close();
-helpDialog.addEventListener('click', e => { if (e.target === helpDialog) helpDialog.close(); });
-
-render();
+renderAll();
 </script>
 </body>
 </html>
