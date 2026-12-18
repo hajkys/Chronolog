@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chronolog</title>
+<style>
+  :root { color-scheme: light dark; --accent:#2b7de9; --danger:#d64545; --muted:#888; }
+  * { box-sizing: border-box; }
+  body { font-family: system-ui, sans-serif; margin: 0; padding: 16px; max-width: 640px; margin-inline: auto; }
+  h1 { font-size: 1.4rem; margin: 0 0 12px; }
+  input[type=text] { width: 100%; padding: 10px; font-size: 1rem; border: 1px solid #8884; border-radius: 8px; background: transparent; color: inherit; }
+  label { font-size: .85rem; color: var(--muted); display: block; margin: 8px 0 4px; }
+  #mic { width: 100%; padding: 26px 10px; font-size: 1.3rem; font-weight: 600; border: none; border-radius: 16px; background: var(--accent); color: #fff; margin: 12px 0; cursor: pointer; }
+  #mic.listening { background: var(--danger); }
+  #status { min-height: 1.2em; font-size: .9rem; color: var(--muted); margin-bottom: 8px; }
+  .row { display: flex; gap: 8px; }
+  button.small { padding: 8px 12px; border-radius: 8px; border: 1px solid #8884; background: transparent; color: inherit; font-size: .9rem; cursor: pointer; }
+  ol#list { list-style: none; padding: 0; margin: 16px 0; }
+  #list li { border-left: 3px solid var(--accent); padding: 8px 10px; margin-bottom: 8px; background: #8881; border-radius: 6px; }
+  .meta { font-size: .85rem; color: var(--muted); display: flex; justify-content: space-between; gap: 8px; }
+  .text { margin: 4px 0; font-size: 1rem; word-break: break-word; }
+  .del { color: var(--danger); background: none; border: none; cursor: pointer; font-size: .85rem; padding: 0; }
+  .empty { color: var(--muted); font-style: italic; }
+</style>
+</head>
+<body>
+<h1>Chronolog</h1>
+
+<label for="session">Aktivita (název záznamu)</label>
+<input type="text" id="session" placeholder="např. Vaření piva">
+
+<button id="mic">🎙 Klepni a mluv</button>
+<div id="status"></div>
+
+<label for="manual">Nebo napiš ručně a Enter</label>
+<input type="text" id="manual" placeholder="Krok, který se právě děje">
+
+<div class="row" style="margin-top:16px">
+  <button class="small" id="exportBtn">Export CSV</button>
+  <button class="small" id="clearBtn">Smazat vše</button>
+</div>
+
+<ol id="list"></ol>
+
+<script>
+const KEY = 'chronolog-entries';
+const SESSION_KEY = 'chronolog-session';
+
+let entries = [];
+try { entries = JSON.parse(localStorage.getItem(KEY)) || []; } catch (e) { entries = []; }
+
+const $ = id => document.getElementById(id);
+const sessionInput = $('session');
+const micBtn = $('mic');
+const statusEl = $('status');
+const list = $('list');
+
+sessionInput.value = localStorage.getItem(SESSION_KEY) || '';
+sessionInput.addEventListener('input', () => localStorage.setItem(SESSION_KEY, sessionInput.value));
+
+function save() {
+  localStorage.setItem(KEY, JSON.stringify(entries));
+}
+
+function pad(n) { return String(n).padStart(2, '0'); }
+
+function fmtTime(ts) {
+  const d = new Date(ts);
+  return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+}
+
+function fmtDuration(ms) {
+  if (ms == null) return '—';
+  const s = Math.round(ms / 1000);
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const sec = s % 60;
+  return h ? `${h}:${pad(m)}:${pad(sec)}` : `${m}:${pad(sec)}`;
+}
+
+function addEntry(text) {
+  text = (text || '').trim();
+  if (!text) return;
+  entries.push({ ts: Date.now(), text, session: sessionInput.value.trim() });
+  entries.sort((a, b) => a.ts - b.ts);
+  save();
+  render();
+}
+
+function render() {
+  list.innerHTML = '';
+  if (!entries.length) {
+    list.innerHTML = '<li class="empty">Zatím žádné záznamy.</li>';
+    return;
+  }
+  entries.forEach((e, i) => {
+    const next = entries[i + 1];
+    const li = document.createElement('li');
+
+    const meta = document.createElement('div');
+    meta.className = 'meta';
+    const when = document.createElement('span');
+    when.textContent = fmtTime(e.ts);
+    const dur = document.createElement('span');
+    dur.textContent = next ? `trvá ${fmtDuration(next.ts - e.ts)}` : 'poslední záznam';
+    meta.append(when, dur);
+
+    const t = document.createElement('div');
+    t.className = 'text';
+    t.textContent = e.text;
+
+    const del = document.createElement('button');
+    del.className = 'del';
+    del.textContent = 'smazat';
+    del.onclick = () => {
+      if (confirm('Smazat tento záznam?')) {
+        entries.splice(i, 1);
+        save();
+        render();
+      }
+    };
+
+    li.append(meta, t, del);
+    list.appendChild(li);
+  });
+}
+
+function csvEscape(v) {
+  const s = String(v ?? '');
+  return /[";\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+}
+
+$('exportBtn').onclick = () => {
+  const header = ['datum', 'cas', 'trvani_do_dalsiho_s', 'aktivita', 'text'];
+  const rows = entries.map((e, i) => {
+    const d = new Date(e.ts);
+    const datum = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+    const next = entries[i + 1];
+    const dur = next ? Math.round((next.ts - e.ts) / 1000) : '';
+    return [datum, fmtTime(e.ts), dur, e.session, e.text].map(csvEscape).join(';');
+  });
+  const csv = '\uFEFF' + [header.join(';'), ...rows].join('\n');
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+  const a = document.createElement('a');
+  const stamp = new Date().toISOString().slice(0, 10);
+  a.href = URL.createObjectURL(blob);
+  a.download = `chronolog-${stamp}.csv`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+};
+
+$('clearBtn').onclick = () => {
+  if (confirm('Opravdu smazat všechny záznamy? Tohle nejde vrátit.')) {
+    entries = [];
+    save();
+    render();
+  }
+};
+
+$('manual').addEventListener('keydown', e => {
+  if (e.key === 'Enter') {
+    addEntry(e.target.value);
+    e.target.value = '';
+  }
+});
+
+// Hlasový vstup (Web Speech API)
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+if (!SR) {
+  micBtn.disabled = true;
+  micBtn.style.opacity = .5;
+  statusEl.textContent = 'Hlasový vstup tento prohlížeč nepodporuje. Použij ruční zápis.';
+} else {
+  const rec = new SR();
+  rec.lang = 'cs-CZ';
+  rec.interimResults = false;
+  rec.continuous = false;
+  let listening = false;
+
+  rec.onresult = ev => {
+    const text = Array.from(ev.results).map(r => r[0].transcript).join(' ');
+    addEntry(text);
+    statusEl.textContent = `Uloženo: ${text}`;
+  };
+  rec.onerror = ev => {
+    statusEl.textContent = `Chyba rozpoznávání: ${ev.error}`;
+  };
+  rec.onend = () => {
+    listening = false;
+    micBtn.classList.remove('listening');
+    micBtn.textContent = '🎙 Klepni a mluv';
+  };
+
+  micBtn.onclick = () => {
+    if (listening) {
+      rec.stop();
+      return;
+    }
+    try {
+      rec.start();
+      listening = true;
+      micBtn.classList.add('listening');
+      micBtn.textContent = '■ Mluv… (klepni pro konec)';
+      statusEl.textContent = 'Poslouchám.';
+    } catch (e) {
+      statusEl.textContent = 'Nepodařilo se spustit nahrávání.';
+    }
+  };
+}
+
+render();
+</script>
+</body>
+</html>
