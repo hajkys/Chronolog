@@ -66,16 +66,18 @@
 <label>Aktivity</label>
 <div id="acts"></div>
 
-<div class="row" style="margin-top:8px">
-  <input type="text" id="newActivity" placeholder="Nová aktivita, např. Vyvolávání filmu">
-  <button class="small" id="addActBtn">Přidat</button>
-</div>
+<form id="activityForm" class="row" style="margin-top:8px" autocomplete="off">
+  <input type="text" id="newActivity" enterkeyhint="done" placeholder="Nová aktivita, např. Vyvolávání filmu">
+  <button class="small" id="addActBtn" type="submit">Přidat</button>
+</form>
 
 <button id="mic">🎙 Klepni a mluv</button>
 <div id="status"></div>
 
 <label for="manual">Nebo napiš ručně a Enter</label>
-<input type="text" id="manual" placeholder="Krok, který se právě děje">
+<form id="manualForm" autocomplete="off" style="margin:0">
+  <input type="text" id="manual" enterkeyhint="send" placeholder="Krok, který se právě děje">
+</form>
 
 <label for="filter">Zobrazit</label>
 <select id="filter"></select>
@@ -226,7 +228,6 @@ function updateControls() {
     micBtn.disabled = !has;
     micBtn.textContent = has ? `🎙 Mluv do: ${name}` : '🎙 Nejdřív vytvořte aktivitu';
   }
-  $('manual').disabled = !has;
   $('manual').placeholder = has ? `Zapiš do: ${name}` : 'Nejdřív vytvořte aktivitu';
 }
 
@@ -328,19 +329,22 @@ $('clearBtn').onclick = () => {
 
 /* ---------- Vstupy ---------- */
 
-$('addActBtn').onclick = () => {
+$('activityForm').addEventListener('submit', e => {
+  e.preventDefault();
   addActivity($('newActivity').value);
   $('newActivity').value = '';
-};
-$('newActivity').addEventListener('keydown', e => {
-  if (e.key === 'Enter') $('addActBtn').click();
 });
 
-$('manual').addEventListener('keydown', e => {
-  if (e.key === 'Enter') {
-    addEntry(e.target.value);
-    e.target.value = '';
+// Odeslání přes formulář: na mobilní klávesnici spolehlivěji než keydown Enter
+$('manualForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const input = $('manual');
+  if (!activeId) {
+    $('status').textContent = 'Nejdřív vytvořte a vyberte aktivitu.';
+    return;
   }
+  addEntry(input.value);
+  input.value = '';
 });
 
 $('filter').addEventListener('change', renderList);
