@@ -24,6 +24,12 @@
   button.small { padding: 8px 12px; border-radius: 8px; border: 1px solid #8884; background: transparent; color: inherit; font-size: .9rem; cursor: pointer; white-space: nowrap; }
   .head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
   #helpBtn { width: 34px; height: 34px; border-radius: 50%; border: 1px solid #8886; background: transparent; color: inherit; font-size: 1.1rem; font-weight: 700; cursor: pointer; }
+  #locBtn { width: 34px; height: 34px; border-radius: 50%; border: 1px solid #8886; background: transparent; color: inherit; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; padding: 0; }
+  #locBtn[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+  #locBtn .slash { display: none; }
+  #locBtn[aria-pressed="false"] .slash { display: inline; }
+  .loc { font-size: .85rem; color: var(--muted); margin-top: 4px; }
+  .loc a { color: var(--accent); }
   #acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
   .chip { display: inline-flex; align-items: center; gap: 6px; padding: 8px 6px 8px 14px; border-radius: 999px; border: 1px solid #8886; background: transparent; color: inherit; font-size: .95rem; cursor: pointer; }
   .chip.on { background: var(--accent); border-color: var(--accent); color: #fff; }
@@ -55,7 +61,10 @@
     <img src="icon.svg" width="32" height="32" alt="" aria-hidden="true" style="border-radius:8px">
     <h1>Chronolog</h1>
   </div>
-  <button id="helpBtn" aria-label="Nápověda" title="Nápověda">?</button>
+  <div style="display:flex;gap:8px;align-items:center">
+    <button id="locBtn" aria-label="Zaznamenávat polohu" aria-pressed="false" title="Zaznamenávání polohy"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 1v3M12 20v3M1 12h3M20 12h3"/><path class="slash" d="M3 3l18 18"/></svg></button>
+    <button id="helpBtn" aria-label="Nápověda" title="Nápověda">?</button>
+  </div>
 </div>
 
 <dialog id="help" aria-labelledby="helpTitle">
@@ -67,7 +76,8 @@
     <li>Pokud hlas nefunguje, napište krok do políčka a potvrďte Enterem.</li>
     <li>Každý záznam ukazuje čas a <b>délku kroku</b>, tedy dobu do dalšího záznamu <i>ve stejné aktivitě</i>.</li>
     <li>Aktivita zůstává, dokud ji nesmažete křížkem u jejího tlačítka. Smazání odstraní i všechny její záznamy.</li>
-    <li><b>Export CSV</b> uloží všechny záznamy do tabulky.</li>
+    <li>Ikona lokace v záhlaví zapne zaznamenávání polohy ke každému záznamu. Poloha se zjišťuje z GPS a ukládá se jen v tomto zařízení.</li>
+    <li><b>Export CSV</b> uloží záznamy vybrané aktivity do tabulky.</li>
   </ol>
   <p>Data zůstávají jen v tomto prohlížeči a na tomto zařízení. Na jiném zařízení je neuvidíte.</p>
   <button id="closeHelp">Zavřít</button>
@@ -112,6 +122,7 @@ function readJSON(key, fallback) {
 let entries = readJSON(K_ENTRIES, []);
 let activities = readJSON(K_ACTS, null);
 let activeId = localStorage.getItem(K_ACTIVE);
+entries.forEach(e => delete e.locPending); // po načtení už žádné zjišťování neběží
 
 // Migrace z předchozí verze (jedna aktivita = název z pole session)
 if (!activities) {
@@ -235,10 +246,21 @@ function addEntry(text, aid) {
   text = (text || '').trim();
   aid = aid || activeId;
   if (!text || !aid) return;
-  entries.push({ ts: Date.now(), text, aid });
+  const entry = { ts: Date.now(), text, aid };
+  if (locOn) entry.locPending = true;
+  entries.push(entry);
   entries.sort((a, b) => a.ts - b.ts);
   save();
   renderAll();
+  if (locOn) {
+    // Záznam je uložen hned s časem diktování, poloha se doplní, až přijde z GPS
+    getFix((fix, msg) => {
+      delete entry.locPending;
+      if (fix) entry.loc = fix;
+      else statusEl.textContent = msg;
+      if (entries.includes(entry)) { save(); renderAll(); }
+    });
+  }
 }
 
 function renderList() {
@@ -267,6 +289,18 @@ function renderList() {
     const t = document.createElement('div');
     t.className = 'text';
     t.textContent = e.text;
+    const locEl = document.createElement('div');
+    locEl.className = 'loc';
+    if (e.loc) {
+      const a = document.createElement('a');
+      a.href = `https://www.openstreetmap.org/?mlat=${e.loc.lat}&mlon=${e.loc.lon}#map=17/${e.loc.lat}/${e.loc.lon}`;
+      a.target = '_blank';
+      a.rel = 'noopener';
+      a.textContent = `${e.loc.lat.toFixed(5)}, ${e.loc.lon.toFixed(5)}`;
+      locEl.append(a, document.createTextNode(` · ±${e.loc.acc} m · zjištěno ${fmtTime(e.loc.fixTs)}`));
+    } else if (e.locPending) {
+      locEl.textContent = 'poloha se zjišťuje…';
+    }
 
     const del = document.createElement('button');
     del.className = 'del';
@@ -283,7 +317,7 @@ function renderList() {
 
     right.append(dur, del);
     meta.append(when, right);
-    li.append(meta, t);
+    li.append(meta, t, locEl);
     list.appendChild(li);
   });
 }
@@ -302,13 +336,14 @@ function csvEscape(v) {
 }
 
 $('exportBtn').onclick = () => {
-  const header = ['datum', 'cas', 'aktivita', 'trvani_do_dalsiho_v_aktivite_s', 'text'];
+  const header = ['datum', 'cas', 'aktivita', 'trvani_do_dalsiho_v_aktivite_s', 'text', 'zem_sirka', 'zem_delka', 'presnost_m', 'cas_zjisteni_polohy'];
   const rows = sortedEntries().filter(e => e.aid === activeId).map(e => {
     const d = new Date(e.ts);
     const datum = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
     const next = nextSameActivity(e);
     const dur = next ? Math.round((next.ts - e.ts) / 1000) : '';
-    return [datum, fmtTime(e.ts), actName(e.aid), dur, e.text].map(csvEscape).join(';');
+    const L = e.loc;
+    return [datum, fmtTime(e.ts), actName(e.aid), dur, e.text, L ? L.lat : '', L ? L.lon : '', L ? L.acc : '', L ? fmtTime(L.fixTs) : ''].map(csvEscape).join(';');
   });
   const csv = '\uFEFF' + [header.join(';'), ...rows].join('\n');
   const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
@@ -353,6 +388,51 @@ const helpDialog = $('help');
 $('helpBtn').onclick = () => helpDialog.showModal();
 $('closeHelp').onclick = () => helpDialog.close();
 helpDialog.addEventListener('click', e => { if (e.target === helpDialog) helpDialog.close(); });
+
+/* ---------- Poloha ---------- */
+
+const locBtn = $('locBtn');
+let locOn = localStorage.getItem('chronolog-loc') === '1';
+
+function setLocUI() {
+  locBtn.setAttribute('aria-pressed', String(locOn));
+  locBtn.title = locOn ? 'Zaznamenávání polohy je zapnuté' : 'Zaznamenávání polohy je vypnuté';
+}
+
+function setLoc(on) {
+  locOn = on;
+  localStorage.setItem('chronolog-loc', on ? '1' : '0');
+  setLocUI();
+}
+
+// Vždy čerstvé měření: vysoká přesnost (GPS) a žádná kešovaná poloha
+function getFix(done) {
+  if (!navigator.geolocation) return done(null, 'Prohlížeč nepodporuje zjišťování polohy.');
+  navigator.geolocation.getCurrentPosition(
+    p => done({ lat: p.coords.latitude, lon: p.coords.longitude, acc: Math.round(p.coords.accuracy), fixTs: p.timestamp }),
+    err => done(null, err.code === 1 ? 'Poloha není povolená.' : 'Poloha se nepodařila zjistit.'),
+    { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 }
+  );
+}
+
+locBtn.onclick = () => {
+  if (locOn) {
+    setLoc(false);
+    statusEl.textContent = 'Zaznamenávání polohy vypnuto.';
+    return;
+  }
+  statusEl.textContent = 'Zjišťuji polohu…';
+  getFix((fix, msg) => {
+    if (fix) {
+      setLoc(true);
+      statusEl.textContent = 'Zaznamenávání polohy zapnuto.';
+    } else {
+      setLoc(false);
+      statusEl.textContent = msg;
+    }
+  });
+};
+setLocUI();
 
 /* ---------- Hlasový vstup (Web Speech API) ---------- */
 
