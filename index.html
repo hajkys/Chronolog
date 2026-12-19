@@ -242,11 +242,11 @@ function updateControls() {
 
 /* ---------- Záznamy ---------- */
 
-function addEntry(text, aid) {
+function addEntry(text, aid, ts) {
   text = (text || '').trim();
   aid = aid || activeId;
   if (!text || !aid) return;
-  const entry = { ts: Date.now(), text, aid };
+  const entry = { ts: ts || Date.now(), text, aid };
   if (locOn) entry.locPending = true;
   entries.push(entry);
   entries.sort((a, b) => a.ts - b.ts);
@@ -449,14 +449,17 @@ if (!SR_OK) {
   const rec = new SR();
   rec.lang = 'cs-CZ';
   rec.interimResults = false;
-  rec.continuous = false;
+  rec.continuous = true; // pauzy nenahrávání neukončí, ukončí ho až klepnutí na tlačítko
   let listening = false;
   let targetAid = null; // aktivita, do které diktujeme, je fixní od spuštění nahrávání
+  let chunks = [];      // finální části rozpoznaného textu
+  let startTs = 0;      // čas začátku diktování
 
   rec.onresult = ev => {
-    const text = Array.from(ev.results).map(r => r[0].transcript).join(' ');
-    addEntry(text, targetAid);
-    statusEl.textContent = `Uloženo do „${actName(targetAid)}“: ${text}`;
+    for (let i = ev.resultIndex; i < ev.results.length; i++) {
+      if (ev.results[i].isFinal) chunks.push(ev.results[i][0].transcript.trim());
+    }
+    statusEl.textContent = `Poslouchám… zaznamenáno částí: ${chunks.length}`;
   };
   rec.onerror = ev => {
     statusEl.textContent = `Chyba rozpoznávání: ${ev.error}`;
@@ -464,6 +467,12 @@ if (!SR_OK) {
   rec.onend = () => {
     listening = false;
     micBtn.classList.remove('listening');
+    const text = chunks.join(' ').trim();
+    chunks = [];
+    if (text) {
+      addEntry(text, targetAid, startTs);
+      statusEl.textContent = `Uloženo do „${actName(targetAid)}“: ${text}`;
+    }
     updateControls();
   };
 
@@ -471,6 +480,8 @@ if (!SR_OK) {
     if (listening) { rec.stop(); return; }
     if (!activeId) return;
     targetAid = activeId;
+    chunks = [];
+    startTs = Date.now();
     try {
       rec.start();
       listening = true;
