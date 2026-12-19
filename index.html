@@ -30,6 +30,7 @@
   .chip .x { border: none; background: none; color: inherit; opacity: .7; font-size: .95rem; cursor: pointer; padding: 2px 6px; border-radius: 999px; }
   .chip .x:hover { opacity: 1; background: #8883; }
   .hint { font-size: .85rem; color: var(--muted); margin: 6px 0; }
+  button:disabled { opacity: .4; cursor: not-allowed; }
   ol#list { list-style: none; padding: 0; margin: 16px 0; }
   #list li { border-left: 3px solid var(--accent); padding: 8px 10px; margin-bottom: 8px; background: #8881; border-radius: 6px; }
   .meta { font-size: .85rem; color: var(--muted); display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
@@ -225,6 +226,7 @@ function updateControls() {
     micBtn.textContent = has ? `🎙 Mluv do: ${name}` : '🎙 Nejdřív vytvořte aktivitu';
   }
   $('manual').placeholder = has ? `Zapiš do: ${name}` : 'Nejdřív vytvořte aktivitu';
+  $('exportBtn').disabled = !entries.some(e => e.aid === activeId);
 }
 
 /* ---------- Záznamy ---------- */
