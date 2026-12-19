@@ -303,7 +303,7 @@ function csvEscape(v) {
 
 $('exportBtn').onclick = () => {
   const header = ['datum', 'cas', 'aktivita', 'trvani_do_dalsiho_v_aktivite_s', 'text'];
-  const rows = sortedEntries().map(e => {
+  const rows = sortedEntries().filter(e => e.aid === activeId).map(e => {
     const d = new Date(e.ts);
     const datum = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
     const next = nextSameActivity(e);
@@ -314,7 +314,8 @@ $('exportBtn').onclick = () => {
   const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = `chronolog-${new Date().toISOString().slice(0, 10)}.csv`;
+  const slug = actName(activeId).replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '') || 'aktivita';
+  a.download = `chronolog-${slug}-${new Date().toISOString().slice(0, 10)}.csv`;
   a.click();
   URL.revokeObjectURL(a.href);
 };
