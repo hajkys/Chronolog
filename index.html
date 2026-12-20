@@ -186,6 +186,14 @@ function distanceM(a, b) {
   return 2 * R * Math.asin(Math.min(1, Math.sqrt(h)));
 }
 
+// Odkaz do Mapy.com: na Androidu otevře aplikaci Mapy.com, a když není nainstalovaná, Chrome přejde na web
+const IS_ANDROID = /Android/i.test(navigator.userAgent);
+function mapLink(loc) {
+  const web = `https://mapy.com/fnc/v1/showmap?center=${loc.lon},${loc.lat}&zoom=17&marker=true`;
+  if (!IS_ANDROID) return web;
+  return `intent:${loc.lat},${loc.lon}?q=${loc.lat},${loc.lon}#Intent;scheme=geo;package=cz.seznam.mapy;S.browser_fallback_url=${encodeURIComponent(web)};end`;
+}
+
 function fmtKm(m) {
   return (m / 1000).toFixed(m < 10000 ? 2 : 1).replace('.', ',');
 }
@@ -313,9 +321,8 @@ function renderList() {
     locEl.className = 'loc';
     if (e.loc) {
       const a = document.createElement('a');
-      a.href = `https://www.openstreetmap.org/?mlat=${e.loc.lat}&mlon=${e.loc.lon}#map=17/${e.loc.lat}/${e.loc.lon}`;
-      a.target = '_blank';
-      a.rel = 'noopener';
+      a.href = mapLink(e.loc);
+      if (!IS_ANDROID) { a.target = '_blank'; a.rel = 'noopener'; }
       a.textContent = `${e.loc.lat.toFixed(5)}, ${e.loc.lon.toFixed(5)}`;
       locEl.append(a, document.createTextNode(` · ±${e.loc.acc} m · zjištěno ${fmtTime(e.loc.fixTs)}`));
     } else if (e.locPending) {
