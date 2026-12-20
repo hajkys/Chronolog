@@ -186,9 +186,8 @@ function distanceM(a, b) {
   return 2 * R * Math.asin(Math.min(1, Math.sqrt(h)));
 }
 
-function fmtDistance(m) {
-  if (m < 1000) return `${Math.round(m)} m`;
-  return `${(m / 1000).toFixed(m < 10000 ? 2 : 1).replace('.', ',')} km`;
+function fmtKm(m) {
+  return (m / 1000).toFixed(m < 10000 ? 2 : 1).replace('.', ',');
 }
 
 /* ---------- Aktivity ---------- */
@@ -319,13 +318,6 @@ function renderList() {
       a.rel = 'noopener';
       a.textContent = `${e.loc.lat.toFixed(5)}, ${e.loc.lon.toFixed(5)}`;
       locEl.append(a, document.createTextNode(` · ±${e.loc.acc} m · zjištěno ${fmtTime(e.loc.fixTs)}`));
-      const nextLoc = nextLocatedSameActivity(e);
-      if (nextLoc) {
-        const dist = document.createElement('div');
-        dist.className = 'dist';
-        dist.textContent = `urazeno ${fmtDistance(distanceM(e.loc, nextLoc.loc))} do dalšího místa (${fmtTime(nextLoc.ts)})`;
-        locEl.append(dist);
-      }
     } else if (e.locPending) {
       locEl.textContent = 'poloha se zjišťuje…';
     }
@@ -343,7 +335,15 @@ function renderList() {
       }
     };
 
-    right.append(dur, del);
+    right.append(dur);
+    const nextLoc = nextLocatedSameActivity(e);
+    if (nextLoc) {
+      const dist = document.createElement('span');
+      dist.title = `Vzdušnou čarou k dalšímu místu (${fmtTime(nextLoc.ts)})`;
+      dist.textContent = `km: ${fmtKm(distanceM(e.loc, nextLoc.loc))}`;
+      right.append(dist);
+    }
+    right.append(del);
     meta.append(when, right);
     li.append(meta, t, locEl);
     list.appendChild(li);
