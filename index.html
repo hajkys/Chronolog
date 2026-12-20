@@ -76,7 +76,7 @@
     <li>Pokud hlas nefunguje, napište krok do políčka a potvrďte Enterem.</li>
     <li>Každý záznam ukazuje čas a <b>délku kroku</b>, tedy dobu do dalšího záznamu <i>ve stejné aktivitě</i>.</li>
     <li>Aktivita zůstává, dokud ji nesmažete křížkem u jejího tlačítka. Smazání odstraní i všechny její záznamy.</li>
-    <li>Ikona lokace v záhlaví zapne zaznamenávání polohy ke každému záznamu. Poloha se zjišťuje z GPS a ukládá se jen v tomto zařízení.</li>
+    <li>Ikona lokace v záhlaví zapne zaznamenávání polohy ke každému záznamu. Poloha se zjišťuje z GPS a ukládá se jen v tomto zařízení. U záznamu s polohou se zobrazí vzdálenost vzdušnou čarou k dalšímu záznamu aktivity, který má polohu. Počítá se přímo v telefonu, i bez internetu.</li>
     <li><b>Export CSV</b> uloží záznamy vybrané aktivity do tabulky.</li>
   </ol>
   <p>Data zůstávají jen v tomto prohlížeči a na tomto zařízení. Na jiném zařízení je neuvidíte.</p>
@@ -168,6 +168,27 @@ function nextSameActivity(e) {
   const all = sortedEntries();
   const i = all.indexOf(e);
   return all.slice(i + 1).find(x => x.aid === e.aid);
+}
+
+// Další záznam ve stejné aktivitě, který má známou polohu (záznamy bez polohy se přeskočí)
+function nextLocatedSameActivity(e) {
+  if (!e.loc) return null;
+  const all = sortedEntries();
+  const i = all.indexOf(e);
+  return all.slice(i + 1).find(x => x.aid === e.aid && x.loc) || null;
+}
+
+// Vzdálenost vzdušnou čarou v metrech (haversine), počítá se lokálně bez internetu
+function distanceM(a, b) {
+  const R = 6371008.8, rad = Math.PI / 180;
+  const dLat = (b.lat - a.lat) * rad, dLon = (b.lon - a.lon) * rad;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(dLon / 2) ** 2;
+  return 2 * R * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+
+function fmtDistance(m) {
+  if (m < 1000) return `${Math.round(m)} m`;
+  return `${(m / 1000).toFixed(m < 10000 ? 2 : 1).replace('.', ',')} km`;
 }
 
 /* ---------- Aktivity ---------- */
@@ -298,6 +319,13 @@ function renderList() {
       a.rel = 'noopener';
       a.textContent = `${e.loc.lat.toFixed(5)}, ${e.loc.lon.toFixed(5)}`;
       locEl.append(a, document.createTextNode(` · ±${e.loc.acc} m · zjištěno ${fmtTime(e.loc.fixTs)}`));
+      const nextLoc = nextLocatedSameActivity(e);
+      if (nextLoc) {
+        const dist = document.createElement('div');
+        dist.className = 'dist';
+        dist.textContent = `urazeno ${fmtDistance(distanceM(e.loc, nextLoc.loc))} do dalšího místa (${fmtTime(nextLoc.ts)})`;
+        locEl.append(dist);
+      }
     } else if (e.locPending) {
       locEl.textContent = 'poloha se zjišťuje…';
     }
@@ -336,14 +364,16 @@ function csvEscape(v) {
 }
 
 $('exportBtn').onclick = () => {
-  const header = ['datum', 'cas', 'aktivita', 'trvani_do_dalsiho_v_aktivite_s', 'text', 'zem_sirka', 'zem_delka', 'presnost_m', 'cas_zjisteni_polohy'];
+  const header = ['datum', 'cas', 'aktivita', 'trvani_do_dalsiho_v_aktivite_s', 'text', 'zem_sirka', 'zem_delka', 'presnost_m', 'cas_zjisteni_polohy', 'vzdalenost_do_dalsiho_mista_m'];
   const rows = sortedEntries().filter(e => e.aid === activeId).map(e => {
     const d = new Date(e.ts);
     const datum = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
     const next = nextSameActivity(e);
     const dur = next ? Math.round((next.ts - e.ts) / 1000) : '';
     const L = e.loc;
-    return [datum, fmtTime(e.ts), actName(e.aid), dur, e.text, L ? L.lat : '', L ? L.lon : '', L ? L.acc : '', L ? fmtTime(L.fixTs) : ''].map(csvEscape).join(';');
+    const nextLoc = nextLocatedSameActivity(e);
+    const dist = nextLoc ? Math.round(distanceM(L, nextLoc.loc)) : '';
+    return [datum, fmtTime(e.ts), actName(e.aid), dur, e.text, L ? L.lat : '', L ? L.lon : '', L ? L.acc : '', L ? fmtTime(L.fixTs) : '', dist].map(csvEscape).join(';');
   });
   const csv = '\uFEFF' + [header.join(';'), ...rows].join('\n');
   const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
